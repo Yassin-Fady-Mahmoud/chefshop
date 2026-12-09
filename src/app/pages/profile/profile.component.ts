@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ROLE_ACCESS, ROLE_LABELS } from '../../core/models/user.model';
 
@@ -29,8 +30,14 @@ import { ROLE_ACCESS, ROLE_LABELS } from '../../core/models/user.model';
             <dt>You can access</dt><dd>{{ access[u.role].join(', ') }}</dd>
           </dl>
 
+          @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
+          @if (message()) { <p class="ok" role="status">{{ message() }} ✔</p> }
+
           @if (!editing()) {
-            <button class="btn btn-outline" (click)="startEdit()">Edit profile</button>
+            <div class="actions">
+              <button class="btn btn-outline" (click)="startEdit()">Edit profile</button>
+              <button class="btn btn-ghost" (click)="deleteAccount()">Delete account</button>
+            </div>
           } @else {
             <form [formGroup]="form" (ngSubmit)="save()" class="grid">
               <label>Name <input formControlName="name" /></label>
@@ -44,12 +51,11 @@ import { ROLE_ACCESS, ROLE_LABELS } from '../../core/models/user.model';
               </label>
               <label class="check"><input type="checkbox" formControlName="newsletter" /> Newsletter</label>
               <div class="actions">
-                <button class="btn btn-primary" [disabled]="form.invalid">Save</button>
+                <button class="btn btn-primary" [disabled]="form.invalid || busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
                 <button type="button" class="btn btn-ghost" (click)="editing.set(false)">Cancel</button>
               </div>
             </form>
           }
-          @if (saved()) { <p class="ok">Profile updated ✔</p> }
         </div>
       </section>
     }
@@ -58,10 +64,13 @@ import { ROLE_ACCESS, ROLE_LABELS } from '../../core/models/user.model';
 export class ProfileComponent {
   auth = inject(AuthService);
   private fb = inject(FormBuilder);
+  private router = inject(Router);
   roles = ROLE_LABELS;
   access = ROLE_ACCESS;
   editing = signal(false);
-  saved = signal(false);
+  busy = signal(false);
+  message = signal('');
+  error = signal('');
 
   form = this.fb.nonNullable.group({
     name: ['', Validators.required],
@@ -76,18 +85,30 @@ export class ProfileComponent {
       name: u.name, email: u.email,
       favoriteCategory: u.preferences.favoriteCategory, newsletter: u.preferences.newsletter,
     });
-    this.saved.set(false);
+    this.message.set('');
+    this.error.set('');
     this.editing.set(true);
   }
 
-  save(): void {
+  async save(): Promise<void> {
     const u = this.auth.user()!;
     const v = this.form.getRawValue();
-    this.auth.updateProfile({
+    this.busy.set(true);
+    this.error.set('');
+    const res = await this.auth.updateProfile({
       name: v.name, email: v.email,
       preferences: { ...u.preferences, favoriteCategory: v.favoriteCategory, newsletter: v.newsletter },
     });
+    this.busy.set(false);
+    if (!res.ok) { this.error.set(res.error ?? 'Update failed.'); return; }
     this.editing.set(false);
-    this.saved.set(true);
+    this.message.set(res.message ?? 'Profile updated.');
+  }
+
+  async deleteAccount(): Promise<void> {
+    if (!confirm('Delete your account permanently? This cannot be undone.')) return;
+    const res = await this.auth.deleteAccount();
+    if (!res.ok) { this.error.set(res.error ?? 'Could not delete the account.'); return; }
+    await this.router.navigateByUrl('/');
   }
 }

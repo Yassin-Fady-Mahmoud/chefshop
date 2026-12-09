@@ -120,7 +120,7 @@ export class SignupComponent {
   onFile(ev: Event): void {
     const file = (ev.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    if (file.size > 300 * 1024) { this.error.set('Picture must be under 300 KB (localStorage is small).'); return; }
+    if (file.size > 300 * 1024) { this.error.set('Picture must be under 300 KB.'); return; }
     const reader = new FileReader();
     reader.onload = () => this.picture.set(String(reader.result));
     reader.readAsDataURL(file);
@@ -130,6 +130,7 @@ export class SignupComponent {
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     this.busy.set(true);
+    this.error.set('');
     const v = this.form.getRawValue();
     const res = await this.auth.signup({
       username: v.username, name: v.name, email: v.email, password: v.password,
@@ -138,6 +139,6 @@ export class SignupComponent {
     });
     this.busy.set(false);
     if (!res.ok) { this.error.set(res.error ?? 'Signup failed.'); return; }
-    await this.router.navigate(['/login']);
+    await this.router.navigate(['/login'], { queryParams: { registered: 1 } });
   }
 }

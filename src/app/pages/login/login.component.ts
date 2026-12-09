@@ -12,6 +12,7 @@ import { AuthService } from '../../core/services/auth.service';
       <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <h2>Welcome back</h2>
 
+        @if (info()) { <p class="ok" role="status">{{ info() }}</p> }
         @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
 
         <label>Username
@@ -20,7 +21,7 @@ import { AuthService } from '../../core/services/auth.service';
         <label>Password
           <input type="password" formControlName="password" autocomplete="current-password" />
         </label>
-        <label class="check"><input type="checkbox" formControlName="remember" /> Remember my username</label>
+        <label class="check"><input type="checkbox" formControlName="remember" /> Keep me signed in for 14 days</label>
 
         <button class="btn btn-primary" [disabled]="form.invalid || busy()">{{ busy() ? 'Signing in…' : 'Login' }}</button>
         <p class="muted">New here? <a routerLink="/signup">Create an account</a></p>
@@ -41,6 +42,7 @@ export class LoginComponent {
 
   error = signal('');
   busy = signal(false);
+  info = signal(this.initialInfo());
 
   form = this.fb.nonNullable.group({
     username: [this.auth.rememberedUsername(), Validators.required],
@@ -48,9 +50,18 @@ export class LoginComponent {
     remember: [!!this.auth.rememberedUsername()],
   });
 
+  private initialInfo(): string {
+    const q = this.route.snapshot.queryParamMap;
+    if (q.get('registered')) return 'Account created successfully. You can log in now.';
+    if (q.get('expired')) return 'Your session expired. Please log in again.';
+    return '';
+  }
+
   async submit(): Promise<void> {
     if (this.form.invalid) return;
     this.busy.set(true);
+    this.error.set('');
+    this.info.set('');
     const { username, password, remember } = this.form.getRawValue();
     const res = await this.auth.login(username, password, remember);
     this.busy.set(false);
