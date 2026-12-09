@@ -1,55 +1,75 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { CartItem, Product } from './product';
+import { Observable, firstValueFrom } from 'rxjs';
+import { apiErrorMessage } from '../core/api-error';
+import { API_URL } from '../core/api.config';
+import { ApiResult } from '../core/services/auth.service';
+import { CartState, Product } from './product';
 
+interface CartResponse { message?: string; cart: CartState }
+
+const EMPTY: CartState = { items: [], count: 0, total: 0 };
+
+/**
+ * Milestone 2 bonus: the cart lives in a SERVER-SIDE SESSION (Laravel).
+ * The browser keeps no cart data any more, only a copy of the server's answer in a signal,
+ * so the pages still update by themselves. Prices and the total are calculated by the server.
+ */
 @Injectable({ providedIn: 'root' })
 export class CartService {
-  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly storageKey = 'chefshop-cart';
+  private http = inject(HttpClient);
+  private isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+  private url = `${API_URL}/cart`;
+  private opts = { withCredentials: true }; // sends the login cookie + the session cookie
 
-  // The cart list (a signal, so the page updates by itself)
-  readonly items = signal<CartItem[]>(this.load());
+  private readonly state = signal<CartState>(EMPTY);
+  readonly items = computed(() => this.state().items);
+  readonly count = computed(() => this.state().count);
+  readonly total = computed(() => this.state().total);
+  readonly error = signal<string | null>(null);
 
-  // Values calculated automatically from the cart
-  readonly count = computed(() => this.items().reduce((sum, i) => sum + i.quantity, 0));
-  readonly total = computed(() => this.items().reduce((sum, i) => sum + i.product.price * i.quantity, 0));
+  constructor() {
+    if (this.isBrowser) localStorage.removeItem('chefshop-cart'); // Milestone 1 cart, not used any more
+  }
 
-  add(product: Product): void {
-    const existing = this.items().find(i => i.product.id === product.id);
-    if (existing) {
-      this.setQuantity(product.id, existing.quantity + 1);
-    } else {
-      this.save([...this.items(), { product, quantity: 1 }]);
+  load(): Promise<ApiResult> {
+    if (!this.isBrowser) return Promise.resolve({ ok: true });
+    return this.run(this.http.get<CartResponse>(this.url, this.opts));
+  }
+
+  add(product: Product, quantity = 1): Promise<ApiResult> {
+    return this.run(this.http.post<CartResponse>(`${this.url}/items`, { productId: product.id, quantity }, this.opts));
+  }
+
+  /** quantity 0 removes the line */
+  setQuantity(productId: number, quantity: number): Promise<ApiResult> {
+    return this.run(this.http.put<CartResponse>(`${this.url}/items/${productId}`, { quantity: Math.max(0, quantity) }, this.opts));
+  }
+
+  remove(productId: number): Promise<ApiResult> {
+    return this.run(this.http.delete<CartResponse>(`${this.url}/items/${productId}`, this.opts));
+  }
+
+  clear(): Promise<ApiResult> {
+    return this.run(this.http.delete<CartResponse>(this.url, this.opts));
+  }
+
+  /** The server empties the cart after checkout; mirror that without another request. */
+  reset(): void {
+    this.state.set(EMPTY);
+  }
+
+  private async run(request: Observable<CartResponse>): Promise<ApiResult> {
+    try {
+      const res = await firstValueFrom(request);
+      this.state.set(res.cart);
+      this.error.set(null);
+      return { ok: true, message: res.message };
+    } catch (e) {
+      const message = apiErrorMessage(e);
+      this.error.set(message);
+      return { ok: false, error: message };
     }
-  }
-
-  setQuantity(productId: number, quantity: number): void {
-    if (quantity <= 0) {
-      this.remove(productId);
-      return;
-    }
-    this.save(this.items().map(i => (i.product.id === productId ? { ...i, quantity } : i)));
-  }
-
-  remove(productId: number): void {
-    this.save(this.items().filter(i => i.product.id !== productId));
-  }
-
-  clear(): void {
-    this.save([]);
-  }
-
-  // Local storage: the cart survives closing the browser
-  private save(items: CartItem[]): void {
-    this.items.set(items);
-    if (this.isBrowser) {
-      localStorage.setItem(this.storageKey, JSON.stringify(items));
-    }
-  }
-
-  private load(): CartItem[] {
-    if (!this.isBrowser) return [];
-    const saved = localStorage.getItem(this.storageKey);
-    return saved ? JSON.parse(saved) : [];
   }
 }

@@ -1,8 +1,18 @@
 <section class="store">
   <header class="top">
     <h1>ChefShop Store</h1>
-    <a routerLink="/store/cart" class="cart-link" [class.bump]="cartBump()">🛒 Cart ({{ cart.count() }})</a>
+    <div class="links">
+      @if (auth.hasRole('admin')) {
+        <a routerLink="/store/manage" class="ghost">🛠 Manage products</a>
+      }
+      <a routerLink="/store/orders" class="ghost">📦 {{ auth.hasRole('admin') ? 'All orders' : 'My orders' }}</a>
+      <a routerLink="/store/cart" class="cart-link" [class.bump]="cartBump()">🛒 Cart ({{ cart.count() }})</a>
+    </div>
   </header>
+
+  @if (notice(); as n) {
+    <p class="notice" [class.bad]="!n.ok" role="status">{{ n.ok ? '✅' : '⚠️' }} {{ n.text }}</p>
+  }
 
   <nav class="filters">
     @for (category of categories; track category) {
@@ -13,6 +23,14 @@
       </button>
     }
   </nav>
+
+  @if (productService.loading()) {
+    <p class="state">Loading products…</p>
+  } @else if (productService.error(); as error) {
+    <p class="state bad">⚠️ {{ error }} <button class="retry" (click)="productService.load()">Try again</button></p>
+  } @else if (filteredProducts().length === 0) {
+    <p class="state">No products in this category yet.</p>
+  }
 
   <div class="grid">
     @for (product of filteredProducts(); track product.id) {

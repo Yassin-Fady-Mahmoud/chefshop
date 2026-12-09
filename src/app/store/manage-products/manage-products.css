@@ -1,0 +1,14 @@
+/* Uses Member 1's shared colors (styles.scss) */
+.manage { max-width: 900px; margin: 0 auto; }
+.top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.add { display: grid; grid-template-columns: 2fr 1.3fr 1fr 2fr auto; gap: 8px; margin: 12px 0; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; }
+td input, td select { width: 100%; box-sizing: border-box; }
+.actions { display: flex; gap: 6px; }
+button { background: var(--primary); color: #fff; border: none; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+.danger { background: var(--danger); }
+.msg { background: var(--ok); color: #fff; padding: 8px 14px; border-radius: 8px; }
+.msg.bad { background: var(--danger); }
+@media (max-width: 700px) { .add { grid-template-columns: 1fr; } }

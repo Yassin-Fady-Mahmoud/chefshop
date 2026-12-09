@@ -6,6 +6,7 @@
 .qty { display: flex; align-items: center; gap: 8px; }
 .qty button { width: 30px; height: 30px; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 50%; cursor: pointer; }
 .remove { background: none; border: none; color: var(--danger); font: inherit; cursor: pointer; }
+.error { background: var(--danger); color: #fff; padding: 8px 14px; border-radius: 8px; }
 .summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .actions { display: flex; gap: 12px; align-items: center; }
 .primary { background: var(--primary); color: #fff; padding: .55rem 1.1rem; border-radius: 999px; font-weight: 600; text-decoration: none; }

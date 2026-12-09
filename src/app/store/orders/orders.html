@@ -1,0 +1,46 @@
+<section class="orders">
+  <header class="top">
+    <h1>📦 {{ isAdmin ? 'All orders' : 'My orders' }}</h1>
+    <a routerLink="/store">← Back to store</a>
+  </header>
+
+  @if (notice(); as n) {
+    <p class="msg" [class.bad]="!n.ok" role="status">{{ n.text }}</p>
+  }
+
+  @if (orderService.loading()) {
+    <p>Loading orders…</p>
+  } @else if (orderService.error(); as error) {
+    <p class="msg bad">⚠️ {{ error }}</p>
+  } @else if (orderService.orders().length === 0) {
+    <p>No orders yet. <a routerLink="/store">Start shopping</a></p>
+  }
+
+  @for (order of orderService.orders(); track order.id) {
+    <article class="order">
+      <div class="head">
+        <strong>Order #{{ order.id }}</strong>
+        <span>{{ order.createdAt | date: 'd MMM y, HH:mm' }}</span>
+        <span class="status {{ order.status }}">{{ order.status }}</span>
+        <strong>{{ order.total }} EGP</strong>
+      </div>
+      <ul>
+        @for (item of order.items; track $index) {
+          <li>{{ item.quantity }} × {{ item.name }} ({{ item.unitPrice }} EGP)</li>
+        }
+      </ul>
+      <small>{{ order.customerName }} · {{ order.phone }} · {{ order.address }} · {{ order.paymentMethod }}</small>
+
+      @if (isAdmin) {
+        <div class="admin">
+          <select [value]="order.status" (change)="changeStatus(order.id, $any($event.target).value)" aria-label="Order status">
+            @for (s of statuses; track s) {
+              <option [value]="s">{{ s }}</option>
+            }
+          </select>
+          <button class="danger" (click)="remove(order.id)">Delete</button>
+        </div>
+      }
+    </article>
+  }
+</section>
