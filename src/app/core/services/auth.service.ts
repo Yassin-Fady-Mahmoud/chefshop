@@ -33,6 +33,7 @@ interface UserResponse {
 /**
  * Milestone 2: authentication now lives on the Laravel server.
  * - The login token is an HttpOnly cookie set by the server (JavaScript cannot read it).
+ * - The "remember my username" cookie is also created by the server; Angular only reads it.
  * - A signal holds the current user so every component (navbar, guards, profile) reacts automatically.
  * - Nothing sensitive is stored in the browser any more.
  */
@@ -79,9 +80,7 @@ export class AuthService {
         this.http.post<UserResponse>(`${API_URL}/login`, { username, password, remember }),
       );
       this.setUser(res.user);
-      // Milestone 1 cookie; Phase 4 moves its creation to the server
-      if (remember) this.storage.setCookie(REMEMBER_COOKIE, res.user.username, 14);
-      else this.storage.deleteCookie(REMEMBER_COOKIE);
+      // the server sets (or clears) the chefshop_remember cookie in this response
       return { ok: true, message: res.message };
     } catch (e) {
       return { ok: false, error: apiErrorMessage(e) };
@@ -113,7 +112,6 @@ export class AuthService {
     try {
       const res = await firstValueFrom(this.http.delete<{ message: string }>(`${API_URL}/profile`));
       this.clearLocal();
-      this.storage.deleteCookie(REMEMBER_COOKIE);
       return { ok: true, message: res.message };
     } catch (e) {
       return { ok: false, error: apiErrorMessage(e) };

@@ -5,18 +5,21 @@ import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from 
 import { routes } from './app.routes';
 import { apiInterceptor } from './core/http/api.interceptor';
 import { AuthService } from './core/services/auth.service';
+import { CookieConsentService } from './core/services/cookie-consent.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
     provideHttpClient(withFetch(), withInterceptors([apiInterceptor])),
-    // Ask the server who is logged in before the first page and the route guards run.
-    // Browser only: the server-side render has no login cookie.
-    provideAppInitializer(() => {
-      if (isPlatformBrowser(inject(PLATFORM_ID))) {
-        return inject(AuthService).restoreSession();
-      }
-      return undefined;
+    // Browser only: the server-side render has no cookies.
+    provideAppInitializer(async () => {
+      // inject() only works BEFORE the first await, so get both services first
+      const consent = inject(CookieConsentService);
+      const auth = inject(AuthService);
+      if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+
+      await consent.init();       // 1) the server creates the cookies on the first visit
+      await auth.restoreSession(); // 2) then ask who is logged in
     }),
   ],
 };
