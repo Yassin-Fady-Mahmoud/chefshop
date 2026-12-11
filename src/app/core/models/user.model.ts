@@ -10,6 +10,7 @@ export interface User {
   username: string;
   name: string;
   email: string;
+  emailVerified?: boolean; // set by the server
   role: Role;
   picture: string; // data URL (small) or ''
   passwordHash: string;
