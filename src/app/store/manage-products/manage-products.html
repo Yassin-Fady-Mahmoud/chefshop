@@ -1,0 +1,45 @@
+<section class="manage">
+  <header class="top">
+    <h1>🛠 Manage products</h1>
+    <a routerLink="/store">← Back to store</a>
+  </header>
+
+  @if (notice(); as n) {
+    <p class="msg" [class.bad]="!n.ok" role="status">{{ n.text }}</p>
+  }
+
+  <form class="add" #addForm="ngForm" (ngSubmit)="add()">
+    <input name="name" [(ngModel)]="draft.name" placeholder="Product name" required minlength="2" />
+    <select name="category" [(ngModel)]="draft.category">
+      @for (c of categories; track c) { <option [value]="c">{{ c }}</option> }
+    </select>
+    <input name="price" type="number" min="1" [(ngModel)]="draft.price" placeholder="Price" required />
+    <input name="description" [(ngModel)]="draft.description" placeholder="Short description" />
+    <button type="submit" [disabled]="addForm.invalid">Add product</button>
+  </form>
+
+  @if (productService.error(); as error) {
+    <p class="msg bad">⚠️ {{ error }}</p>
+  }
+
+  <table>
+    <thead><tr><th>Name</th><th>Category</th><th>Price (EGP)</th><th></th></tr></thead>
+    <tbody>
+      @for (p of productService.products(); track p.id) {
+        <tr>
+          <td><input [(ngModel)]="p.name" [name]="'name' + p.id" aria-label="Name" /></td>
+          <td>
+            <select [(ngModel)]="p.category" [name]="'cat' + p.id" aria-label="Category">
+              @for (c of categories; track c) { <option [value]="c">{{ c }}</option> }
+            </select>
+          </td>
+          <td><input type="number" min="1" [(ngModel)]="p.price" [name]="'price' + p.id" aria-label="Price" /></td>
+          <td class="actions">
+            <button (click)="save(p)">Save</button>
+            <button class="danger" (click)="remove(p)">Delete</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
