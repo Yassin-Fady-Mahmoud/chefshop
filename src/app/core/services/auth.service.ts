@@ -118,6 +118,16 @@ export class AuthService {
     }
   }
 
+  /** Asks the server to send the confirmation email again. */
+  async resendVerification(): Promise<ApiResult> {
+    try {
+      const res = await firstValueFrom(this.http.post<{ message: string }>(`${API_URL}/email/resend`, {}));
+      return { ok: true, message: res.message };
+    } catch (e) {
+      return { ok: false, error: apiErrorMessage(e) };
+    }
+  }
+
   setTheme(theme: 'light' | 'dark'): void {
     this.applyTheme(theme);
     const current = this._user();

@@ -52,7 +52,8 @@ export class LoginComponent {
 
   private initialInfo(): string {
     const q = this.route.snapshot.queryParamMap;
-    if (q.get('registered')) return 'Account created successfully. You can log in now.';
+    if (q.get('verified')) return 'Email confirmed ✔ You can log in now.';
+    if (q.get('registered')) return 'Account created. We sent a confirmation link to your email. You can log in now.';
     if (q.get('expired')) return 'Your session expired. Please log in again.';
     return '';
   }

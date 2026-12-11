@@ -22,7 +22,15 @@ import { ROLE_ACCESS, ROLE_LABELS } from '../../core/models/user.model';
           </header>
 
           <dl class="details">
-            <dt>Email</dt><dd>{{ u.email }}</dd>
+            <dt>Email</dt>
+            <dd>
+              {{ u.email }}
+              @if (u.emailVerified) { <span class="ok">✔ confirmed</span> }
+              @else {
+                <span class="muted">not confirmed</span>
+                <button type="button" class="btn btn-ghost" (click)="resend()">Resend confirmation email</button>
+              }
+            </dd>
             <dt>Card</dt><dd>•••• •••• •••• {{ u.cardLast4 }} ({{ u.cardHolder }})</dd>
             <dt>Favourite category</dt><dd>{{ u.preferences.favoriteCategory }}</dd>
             <dt>Newsletter</dt><dd>{{ u.preferences.newsletter ? 'Yes' : 'No' }}</dd>
@@ -103,6 +111,13 @@ export class ProfileComponent {
     if (!res.ok) { this.error.set(res.error ?? 'Update failed.'); return; }
     this.editing.set(false);
     this.message.set(res.message ?? 'Profile updated.');
+  }
+
+  async resend(): Promise<void> {
+    this.error.set('');
+    const res = await this.auth.resendVerification();
+    if (!res.ok) { this.error.set(res.error ?? 'Could not send the email.'); return; }
+    this.message.set(res.message ?? 'Confirmation email sent.');
   }
 
   async deleteAccount(): Promise<void> {
