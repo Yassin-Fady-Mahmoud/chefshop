@@ -1,6 +1,15 @@
 <section class="payroll">
   <h1>Staff Payroll</h1>
 
+  @if (payroll.loading()) {
+    <p>Loading payroll…</p>
+  } @else if (payroll.error(); as error) {
+    <p class="msg bad" role="alert">⚠️ {{ error }}</p>
+  }
+  @if (notice(); as n) {
+    <p class="msg" [class.bad]="!n.ok" role="status">{{ n.text }}</p>
+  }
+
   <!-- 1. Salary table: allowances and deductions can be edited -->
   <div class="table-wrap">
     <table>
@@ -13,10 +22,10 @@
             <td>{{ s.name }}</td>
             <td>{{ s.job }}</td>
             <td>{{ s.baseSalary | number }}</td>
-            <td><input type="number" min="0" [value]="s.allowances" (change)="setNumber(s, 'allowances', $any($event.target).value)" [attr.aria-label]="'Allowances for ' + s.name" /></td>
-            <td><input type="number" min="0" [value]="s.deductions" (change)="setNumber(s, 'deductions', $any($event.target).value)" [attr.aria-label]="'Deductions for ' + s.name" /></td>
+            <td><input type="number" min="0" [value]="s.allowances" (change)="setNumber(s, 'allowances', $any($event.target))" [attr.aria-label]="'Allowances for ' + s.name" /></td>
+            <td><input type="number" min="0" [value]="s.deductions" (change)="setNumber(s, 'deductions', $any($event.target))" [attr.aria-label]="'Deductions for ' + s.name" /></td>
             <td class="net">{{ payroll.net(s) | number }}</td>
-            <td><button class="remove" (click)="payroll.remove(s.id)">Remove</button></td>
+            <td><button class="remove" (click)="remove(s)">Remove</button></td>
           </tr>
         }
       </tbody>
@@ -33,8 +42,7 @@
       <label>Name <input name="name" [(ngModel)]="name" required /></label>
       <label>Job
         <select name="job" [(ngModel)]="job">
-          <option value="Chef">Chef</option>
-          <option value="Shop staff">Shop staff</option>
+          @for (j of jobs; track j) { <option [value]="j">{{ j }}</option> }
         </select>
       </label>
       <label>Base salary (EGP) <input name="baseSalary" type="number" min="1" [(ngModel)]="baseSalary" required /></label>
