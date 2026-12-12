@@ -1,6 +1,15 @@
 <section class="budget">
   <h1>Department Budget</h1>
 
+  @if (budget.loading()) {
+    <p>Loading budget…</p>
+  } @else if (budget.error(); as error) {
+    <p class="msg bad" role="alert">⚠️ {{ error }}</p>
+  }
+  @if (notice(); as n) {
+    <p class="msg" [class.bad]="!n.ok" role="status">{{ n.text }}</p>
+  }
+
   <!-- 1. Summary cards -->
   <div class="summary">
     <div class="box income">
@@ -93,7 +102,7 @@
             <td><span class="pill" [class.income]="e.type === 'income'" [class.expense]="e.type === 'expense'">{{ e.type }}</span></td>
             <td>{{ e.description }}</td>
             <td>{{ e.amount | number }}</td>
-            <td><button class="remove" (click)="budget.remove(e.id)">Remove</button></td>
+            <td><button class="remove" (click)="removeEntry(e.id)">Remove</button></td>
           </tr>
         }
       </tbody>

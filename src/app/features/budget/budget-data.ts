@@ -1,4 +1,4 @@
-// One money movement in a department
+// One money movement in a department (same fields as the Laravel API)
 export interface BudgetEntry {
   id: number;
   department: Department;
@@ -10,14 +10,22 @@ export interface BudgetEntry {
 export type Department = 'Kitchen' | 'Catering' | 'Store';
 export const DEPARTMENTS: Department[] = ['Kitchen', 'Catering', 'Store'];
 
-// Mock data: no backend in Milestone 1
-export const INITIAL_ENTRIES: BudgetEntry[] = [
-  { id: 1, department: 'Kitchen', type: 'income', description: 'Ready meals sold', amount: 18000 },
-  { id: 2, department: 'Kitchen', type: 'expense', description: 'Ingredients', amount: 9500 },
-  { id: 3, department: 'Kitchen', type: 'expense', description: 'Gas and electricity', amount: 2200 },
-  { id: 4, department: 'Catering', type: 'income', description: 'Wedding event', amount: 25000 },
-  { id: 5, department: 'Catering', type: 'expense', description: 'Event ingredients', amount: 11000 },
-  { id: 6, department: 'Catering', type: 'expense', description: 'Transport', amount: 3000 },
-  { id: 7, department: 'Store', type: 'income', description: 'Knife kits and uniforms', amount: 14000 },
-  { id: 8, department: 'Store', type: 'expense', description: 'Stock purchase', amount: 8000 },
-];
+// One row of GET /api/budget/summary
+export interface DepartmentTotals {
+  department: Department;
+  income: number;
+  expenses: number;
+  profit: number;
+}
+
+// GET /api/budget/summary (calculated by the server)
+export interface BudgetSummary {
+  totals: { income: number; expenses: number; balance: number };
+  byDepartment: DepartmentTotals[];
+}
+
+// Shown until the server answers
+export const EMPTY_SUMMARY: BudgetSummary = {
+  totals: { income: 0, expenses: 0, balance: 0 },
+  byDepartment: DEPARTMENTS.map(department => ({ department, income: 0, expenses: 0, profit: 0 })),
+};
