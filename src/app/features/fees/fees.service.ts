@@ -1,46 +1,94 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { INITIAL_INVOICES, Invoice } from './fees-data';
+import { firstValueFrom } from 'rxjs';
+import { apiErrorMessage } from '../../core/api-error';
+import { API_URL } from '../../core/api.config';
+import { ApiResult } from '../../core/services/auth.service';
+import { EMPTY_TOTALS, FeeTotals, Invoice, NewInvoice, Student } from './fees-data';
 
+interface FeesResponse { invoices: Invoice[]; totals: FeeTotals }
+interface InvoiceResponse { message?: string; invoice: Invoice }
+
+/**
+ * Milestone 2: student fees live in the Laravel database (no more localStorage).
+ * - Admin + accountant: all invoices, create, mark paid, delete
+ * - Student: the server only returns THEIR OWN invoices
+ * - The totals (billed / collected / outstanding) are calculated by the server
+ */
 @Injectable({ providedIn: 'root' })
 export class FeesService {
+  private readonly http = inject(HttpClient);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly storageKey = 'chefshop-fees';
+  private readonly url = `${API_URL}/fees`;
+  private readonly opts = { withCredentials: true };
 
-  // All invoices (a signal, so the page updates by itself)
-  readonly invoices = signal<Invoice[]>(this.load());
+  // Signals, so the page updates by itself
+  readonly invoices = signal<Invoice[]>([]);
+  readonly totals = signal<FeeTotals>(EMPTY_TOTALS);
+  readonly students = signal<Student[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
 
-  // Totals
-  readonly totalBilled = computed(() => this.invoices().reduce((s, i) => s + i.amount, 0));
-  readonly totalPaid = computed(() =>
-    this.invoices().filter(i => i.status === 'paid').reduce((s, i) => s + i.amount, 0)
-  );
-  readonly outstanding = computed(() => this.totalBilled() - this.totalPaid());
+  // Same names as Milestone 1, so the HTML did not have to change
+  readonly totalBilled = computed(() => this.totals().billed);
+  readonly totalPaid = computed(() => this.totals().paid);
+  readonly outstanding = computed(() => this.totals().outstanding);
 
-  // Only one student's invoices (for the student view)
-  forStudent(username: string): Invoice[] {
-    return this.invoices().filter(i => i.studentUsername === username);
+  /** Loads the invoices (and the totals) this user is allowed to see. */
+  async load(): Promise<void> {
+    if (!this.isBrowser) return;
+    this.loading.set(true);
+    try {
+      const res = await firstValueFrom(this.http.get<FeesResponse>(this.url, this.opts));
+      this.invoices.set(res.invoices);
+      this.totals.set(res.totals);
+      this.error.set(null);
+    } catch (e) {
+      this.error.set(apiErrorMessage(e));
+    } finally {
+      this.loading.set(false);
+    }
   }
 
-  createInvoice(data: Omit<Invoice, 'id' | 'status' | 'paidOn'>): void {
-    const nextId = Math.max(0, ...this.invoices().map(i => i.id)) + 1;
-    this.save([...this.invoices(), { ...data, id: nextId, status: 'unpaid' }]);
+  /** The students for the "Create invoice" form (admin + accountant only). */
+  async loadStudents(): Promise<void> {
+    if (!this.isBrowser) return;
+    try {
+      const res = await firstValueFrom(this.http.get<{ students: Student[] }>(`${this.url}/students`, this.opts));
+      this.students.set(res.students);
+    } catch {
+      this.students.set([]);
+    }
   }
 
-  markPaid(id: number): void {
-    const today = new Date().toISOString().slice(0, 10);
-    this.save(this.invoices().map(i => (i.id === id ? { ...i, status: 'paid', paidOn: today } : i)));
+  async createInvoice(data: NewInvoice): Promise<ApiResult> {
+    try {
+      const res = await firstValueFrom(this.http.post<InvoiceResponse>(this.url, data, this.opts));
+      await this.load(); // the server recalculates the totals
+      return { ok: true, message: res.message };
+    } catch (e) {
+      return { ok: false, error: apiErrorMessage(e) };
+    }
   }
 
-  // Local storage: invoices survive closing the browser
-  private save(invoices: Invoice[]): void {
-    this.invoices.set(invoices);
-    if (this.isBrowser) localStorage.setItem(this.storageKey, JSON.stringify(invoices));
+  async markPaid(id: number): Promise<ApiResult> {
+    try {
+      const res = await firstValueFrom(this.http.post<InvoiceResponse>(`${this.url}/${id}/pay`, {}, this.opts));
+      await this.load();
+      return { ok: true, message: res.message };
+    } catch (e) {
+      return { ok: false, error: apiErrorMessage(e) };
+    }
   }
 
-  private load(): Invoice[] {
-    if (!this.isBrowser) return INITIAL_INVOICES;
-    const saved = localStorage.getItem(this.storageKey);
-    return saved ? JSON.parse(saved) : INITIAL_INVOICES;
+  async remove(id: number): Promise<ApiResult> {
+    try {
+      const res = await firstValueFrom(this.http.delete<{ message: string }>(`${this.url}/${id}`, this.opts));
+      await this.load();
+      return { ok: true, message: res.message };
+    } catch (e) {
+      return { ok: false, error: apiErrorMessage(e) };
+    }
   }
 }

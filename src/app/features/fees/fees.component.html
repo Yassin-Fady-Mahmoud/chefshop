@@ -1,6 +1,15 @@
 <section class="fees">
   <h1>{{ isStudent() ? 'My Fees' : 'Student Fees' }}</h1>
 
+  @if (fees.loading()) {
+    <p>Loading invoices…</p>
+  } @else if (fees.error(); as error) {
+    <p class="msg bad" role="alert">⚠️ {{ error }}</p>
+  }
+  @if (notice(); as n) {
+    <p class="msg" [class.bad]="!n.ok" role="status">{{ n.text }}</p>
+  }
+
   <!-- 1. Summary (staff only) -->
   @if (!isStudent()) {
     <div class="summary">
@@ -14,8 +23,8 @@
       <h3>Create invoice</h3>
       <div class="fields">
         <label>Student
-          <select name="student" [(ngModel)]="studentUsername">
-            @for (s of students; track s.username) { <option [value]="s.username">{{ s.name }}</option> }
+          <select name="student" [(ngModel)]="studentUsername" required>
+            @for (s of fees.students(); track s.username) { <option [value]="s.username">{{ s.name }}</option> }
           </select>
         </label>
         <label>Module
@@ -30,7 +39,7 @@
           <input name="dueDate" type="date" [(ngModel)]="dueDate" required />
         </label>
       </div>
-      <button type="submit" [disabled]="invoiceForm.invalid">Create invoice</button>
+      <button type="submit" [disabled]="invoiceForm.invalid || busy()">Create invoice</button>
     </form>
   }
 
@@ -63,8 +72,9 @@
             @if (!isStudent()) {
               <td>
                 @if (inv.status === 'unpaid') {
-                  <button class="mark" (click)="fees.markPaid(inv.id)">Mark paid</button>
+                  <button class="mark" (click)="markPaid(inv.id)">Mark paid</button>
                 }
+                <button class="del" (click)="remove(inv.id)" [attr.aria-label]="'Delete invoice ' + inv.id">Delete</button>
               </td>
             }
           </tr>
